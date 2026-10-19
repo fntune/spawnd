@@ -4,7 +4,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+from collections.abc import AsyncIterator
+from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from spawnd import server
@@ -621,3 +624,63 @@ def test_http_event_stream_replays_and_completes(monkeypatch):
     assert f"id: {delivered_id}" not in resumed_body
     assert f"id: {missed_id}" in resumed_body
     assert '"event_type": "missed"' in resumed_body
+
+
+@pytest.mark.parametrize("terminal_during_replay", [False, True])
+def test_http_event_stream_drains_terminal_pages(
+    monkeypatch: pytest.MonkeyPatch, terminal_during_replay: bool
+) -> None:
+    repo = make_repo()
+    coordinator = InMemoryCoordinator()
+    monkeypatch.setattr(server, "_repository", lambda: repo)
+    monkeypatch.setattr(server, "_coordinator", lambda: coordinator)
+    monkeypatch.setenv("SPAWND_API_TOKEN", "test-token")
+    monkeypatch.setenv("SPAWND_REDIS_URL", "redis://unused.invalid/0")
+    client = TestClient(server.create_app())
+    submitted = client.post(
+        "/runs",
+        headers=AUTH,
+        json={"run_id": "run-1", "plan": {"name": "plan", "agents": [{"name": "a", "prompt": "task"}]}},
+    )
+    assert submitted.status_code == 200
+    baseline = repo.get_events("run-1", 1)[0]
+    expected_ids: list[str] = []
+
+    def finish_run() -> None:
+        with repo.engine.begin() as connection:
+            for sequence in range(1201):
+                repo.append_event_in_transaction(connection, "run-1", "a", "progress", {"sequence": sequence})
+        repo.cancel_run("run-1")
+        expected_ids.extend(
+            str(row["id"])
+            for row in repo.get_events_after(
+                "run-1", after=baseline["created_at"], after_id=str(baseline["id"]), limit=2000
+            )
+        )
+
+    original_events = repo.get_events
+
+    def replay_events(run_id: str, limit: int = 100) -> list[dict[str, Any]]:
+        rows = original_events(run_id, limit)
+        if terminal_during_replay:
+            finish_run()
+        return rows
+
+    async def live_events(
+        redis_url: str, run_id: str, *, tick_seconds: float
+    ) -> AsyncIterator[dict[str, Any] | None]:
+        finish_run()
+        yield None
+
+    monkeypatch.setattr(repo, "get_events", replay_events)
+    monkeypatch.setattr(server, "aiter_live_events", live_events)
+    with client.stream("GET", "/runs/run-1/events/stream?replay=0", headers=AUTH) as response:
+        assert response.status_code == 200
+        frames = "".join(response.iter_text()).strip().split("\n\n")
+
+    delivered_ids = [frame.split("\n", 1)[0][4:] for frame in frames if frame.startswith("id: ")]
+    assert len(expected_ids) >= 1201
+    assert delivered_ids == expected_ids
+    assert len(delivered_ids) == len(set(delivered_ids))
+    assert frames[-1] == 'event: done\ndata: {"status": "cancelled"}'
+    assert sum(frame.startswith("event: done") for frame in frames) == 1

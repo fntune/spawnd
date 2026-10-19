@@ -479,6 +479,11 @@ def create_app() -> FastAPI:
 
             run_state = await run_in_threadpool(repo.get_run, run_id)
             if run_state is not None and run_state.get("status") in TERMINAL_RUN_STATUSES:
+                while not await request.is_disconnected() and (frames := await fresh_frames()):
+                    for frame in frames:
+                        yield frame
+                if await request.is_disconnected():
+                    return
                 yield encode("done", {"status": run_state.get("status")})
                 return
 
@@ -493,8 +498,11 @@ def create_app() -> FastAPI:
                     yield frame
                 run_state = await run_in_threadpool(repo.get_run, run_id)
                 if run_state is None or run_state.get("status") in TERMINAL_RUN_STATUSES:
-                    for frame in await fresh_frames():
-                        yield frame
+                    while not await request.is_disconnected() and (frames := await fresh_frames()):
+                        for frame in frames:
+                            yield frame
+                    if await request.is_disconnected():
+                        return
                     yield encode("done", {"status": (run_state or {}).get("status")})
                     return
                 if time.monotonic() - last_frame >= STREAM_KEEPALIVE_SECONDS:
