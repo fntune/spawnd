@@ -1,10 +1,10 @@
 Run completed: 2026-04-17T02:48:51+05:30
 
-- Repo: `/Users/sour4bh/dev/spawnd`
+- Repo: `spawnd`
 - Commit scanned: `71aa6cf`
 - Prior clarification check:
-  - Searched `#scanner` (`C0ATV9HBN9F`) for `spawnd`, `spawnd.dev`, and recent replies from `<@U0A60F61XLH>`.
-  - No prior `spawnd` decision thread or reply from `<@U0A60F61XLH>` was waiting for this repo.
+  - Searched `#scanner` (`<channel-id>`) for `spawnd`, `spawnd.dev`, and recent replies from `<@reviewer>`.
+  - No prior `spawnd` decision thread or reply from `<@reviewer>` was waiting for this repo.
 - Patched this run:
   - `spawnd/cli.py` now rejects nonexistent or stale run IDs cleanly across `status`, `cancel`, `merge`, `dashboard`, and `db`.
   - `spawnd/io/plan_builder.py` now treats natural-language prompts containing `:` as prompts unless the prefix is a valid explicit agent name.
@@ -22,7 +22,7 @@ Run completed: 2026-04-17T02:48:51+05:30
 - Remaining NEEDS_DECISION items:
   - `AgentSpec.env` is public but never persisted or hydrated, so authored plan env vars are dropped at runtime.
   - `ManagerSettings` (`max_subagents`, `event_poll_interval`, `guidance_enabled`) are declared but unused, so manager plans can overspawn and the config surface is misleading.
-- Slack report posted to `#scanner` (`C0ATV9HBN9F`):
+- Slack report posted to `#scanner` (`<channel-id>`):
   - parent message ts: `1776374304.509659`
   - decision thread reply ts: `1776374320.056679`
   - implementation follow-up ts: none yet for `spawnd`
@@ -31,9 +31,9 @@ Runtime: ~20m
 
 ## 2026-04-17 09:15:10 IST
 
-- Repo: `/Users/sour4bh/dev/spawnd`
+- Repo: `spawnd`
 - Prior clarification check:
-  - Re-read the prior `#scanner` thread (`1776374304.509659`) and confirmed there were still no replies from `<@U0A60F61XLH>` to act on for `spawnd`.
+  - Re-read the prior `#scanner` thread (`1776374304.509659`) and confirmed there were still no replies from `<@reviewer>` to act on for `spawnd`.
 - Patched this run:
   - `spawnd/tools/manager.py` now restricts `cancel_worker`, `get_worker_status`, and `respond_to_clarification` to the manager's own worker subtree, and rejects invalid worker names before insertion.
   - `spawnd/cli.py` + `spawnd/storage/db.py` now reject stale/empty run DBs cleanly on `resume` and implicit `status`, and latest-run selection now follows run directory mtime while skipping broken entries.
@@ -50,7 +50,7 @@ Runtime: ~20m
   - `AgentSpec.env` is still public but never persisted or hydrated into `AgentConfig`.
   - `ManagerSettings` (`max_subagents`, `event_poll_interval`, `guidance_enabled`) are still declared but not enforced/read.
   - `AGENTS.md` says `spawnd profiles` replaced `spawnd roles`, but the shipped CLI still only exposes `roles`.
-- Slack report posted to `#scanner` (`C0ATV9HBN9F`):
+- Slack report posted to `#scanner` (`<channel-id>`):
   - parent message ts: `1776397463.433029`
   - decision thread reply ts: `1776397478.685269`
   - implementation follow-up ts: none yet for `spawnd`
@@ -59,9 +59,9 @@ Runtime: ~15m
 
 ## 2026-04-18 09:10:36 IST
 
-- Repo: `/Users/sour4bh/dev/spawnd`
+- Repo: `spawnd`
 - Prior clarification check:
-  - Re-read the prior `#scanner` thread for `spawnd` (`1776397463.433029`) and confirmed there was still no reply from `<@U0A60F61XLH>` to act on.
+  - Re-read the prior `#scanner` thread for `spawnd` (`1776397463.433029`) and confirmed there was still no reply from `<@reviewer>` to act on.
 - Patched this run:
   - `spawnd/storage/db.py` + `spawnd/runtime/scheduler.py` now reset `paused` agents back to `pending` on `resume`, so manual resume after cost/circuit-breaker pauses actually restarts runnable work.
   - `spawnd/cli.py` + `spawnd/runtime/scheduler.py` now mark pending/blocked work cancelled too, so cancelled runs no longer leave non-terminal agent rows behind.
@@ -77,7 +77,7 @@ Runtime: ~15m
 - Remaining NEEDS_DECISION items:
   - `ManagerSettings` still exposes `event_poll_interval` and `guidance_enabled`, but the runtime never reads them.
   - `AGENTS.md` still advertises `profiles` + `runtime`, while the shipped CLI/parser still expose `roles` only and silently ignore `profile` / `runtime`.
-- Slack report posted to `#scanner` (`C0ATV9HBN9F`):
+- Slack report posted to `#scanner` (`<channel-id>`):
   - parent message ts: `1776483636.162459`
   - decision thread reply ts: `1776483653.874899`
   - implementation follow-up ts: `1776483655.699259`
@@ -86,10 +86,10 @@ Runtime: 2026-04-18 09:10:36 IST
 
 ## 2026-04-19 09:16:51 IST
 
-- Repo: `/Users/sour4bh/dev/spawnd`
+- Repo: `spawnd`
 - Commit scanned: `54e012f`
 - Prior clarification check:
-  - Re-read the prior `#scanner` thread for `spawnd` (`1776483636.162459`) and confirmed there was still no reply from `<@U0A60F61XLH>` to act on.
+  - Re-read the prior `#scanner` thread for `spawnd` (`1776483636.162459`) and confirmed there was still no reply from `<@reviewer>` to act on.
 - Patched this run:
   - `spawnd/tools/manager.py` now makes manager-spawned workers inherit the parent manager runtime/cost source, so OpenAI managers no longer silently spawn Claude workers.
   - `spawnd/gitops/worktrees.py` now imports dependency deletions/renames correctly in `diff_only` and `paths` modes, so dependent worktrees stop keeping stale files that the dependency branch removed.
@@ -107,7 +107,7 @@ Runtime: 2026-04-18 09:10:36 IST
   - `ManagerSettings` still exposes `event_poll_interval` / `guidance_enabled`, but the runtime never reads them.
   - `PlanSpec.on_complete` and `Orchestration.merge` are still public, but merge behavior remains manual via `spawnd merge`.
   - `--mock` still routes manager agents through the real SDK path instead of a mock/no-op manager path.
-- Slack report posted to `#scanner` (`C0ATV9HBN9F`):
+- Slack report posted to `#scanner` (`<channel-id>`):
   - parent message ts: `1776570372.175849`
   - decision thread reply ts: `1776570386.702829`
   - implementation follow-up ts: `1776570395.372499`
@@ -116,10 +116,10 @@ Runtime: ~45m
 
 ## 2026-04-20 09:11:10 IST
 
-- Repo: `/Users/sour4bh/dev/spawnd`
+- Repo: `spawnd`
 - Commit scanned: `8f2efd3`
 - Prior clarification check:
-  - Re-read the prior `#scanner` thread for `spawnd` (`1776570372.175849`) and confirmed there was still no reply from `<@U0A60F61XLH>` to act on.
+  - Re-read the prior `#scanner` thread for `spawnd` (`1776570372.175849`) and confirmed there was still no reply from `<@reviewer>` to act on.
 - Patched this run:
   - `spawnd/api.py` now rejects `resume=True` calls without a real persisted `run_id`, so the Python API no longer starts a fresh run by accident or crashes on stale DB files when the caller asked to resume.
   - `spawnd/runtime/scheduler.py` now preserves explicit zero-valued agent overrides through plan persistence, config hydration, and retry handling, so `retry_count=0`, `max_cost_usd=0`, and `max_iterations=0` stop falling through to defaults.
@@ -135,7 +135,7 @@ Runtime: ~45m
   - `ManagerSettings` still exposes `event_poll_interval` / `guidance_enabled`, but the runtime only reads `max_subagents`.
   - `PlanSpec.on_complete` and `Orchestration.merge` are still public, but the scheduler never consumes them; merge remains manual.
   - `--mock` still only affects workers; manager agents still route through the real runtime path.
-- Slack report posted to `#scanner` (`C0ATV9HBN9F`):
+- Slack report posted to `#scanner` (`<channel-id>`):
   - parent message ts: `1776656432.780229`
   - decision thread reply ts: `1776656452.926989`
   - implementation follow-up ts: `1776656460.234549`

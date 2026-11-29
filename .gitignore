@@ -17,3 +17,4 @@ worktrees/
 .spawnd-scratch/
 .swarm/
 .vscode/
+.claude/

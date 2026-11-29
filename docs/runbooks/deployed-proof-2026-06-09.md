@@ -290,7 +290,7 @@ Submission source:
 - runtime: Codex SDK with mounted host Codex auth
 - worker id: `real-codex-worker-3`
 - worker command shape:
-  `docker compose run --rm -v /Users/sour4bh/.codex:/root/.codex -e GH_TOKEN="$(gh auth token)" worker ... spawnd worker --once --worker-id real-codex-worker-3`
+  `docker compose run --rm -v $HOME/.codex:/root/.codex -e GH_TOKEN="$(gh auth token)" worker ... spawnd worker --once --worker-id real-codex-worker-3`
 
 Plan shape:
 
@@ -496,22 +496,22 @@ Events:
 Contributor templates created:
 
 ```text
-contributor-subport   https://github.com/fntune/subport.git   origin/main
-contributor-stockbay  https://github.com/fntune/stockbay.git  origin/main
-contributor-fn        https://github.com/fntune/fn.git        origin/main
-contributor-biomon    https://github.com/fntune/biomon.git    origin/main
-contributor-cashgrep  https://github.com/fntune/cashgrep.git  origin/main
+contributor-app-a   https://github.com/example-org/app-a.git   origin/main
+contributor-app-b  https://github.com/example-org/app-b.git  origin/main
+contributor-app-c        https://github.com/example-org/app-c.git        origin/main
+contributor-app-d    https://github.com/example-org/app-d.git    origin/main
+contributor-app-e  https://github.com/example-org/app-e.git  origin/main
 github-contributor    {clone_url}                             {after}
 ```
 
 Nightly schedules created:
 
 ```text
-contributor-subport-nightly
-contributor-stockbay-nightly
+contributor-app-a-nightly
+contributor-app-b-nightly
 contributor-fn-nightly
-contributor-biomon-nightly
-contributor-cashgrep-nightly
+contributor-app-d-nightly
+contributor-app-e-nightly
 ```
 
 Schedules were activated after persistent Codex/GitHub credential wiring was
@@ -519,22 +519,22 @@ verified. The activation preserved each future `next_run_at`, so no contributor
 runs were submitted immediately.
 
 ```bash
-docker compose exec -T api spawnd schedules set-status contributor-subport-nightly --status active
-docker compose exec -T api spawnd schedules set-status contributor-stockbay-nightly --status active
+docker compose exec -T api spawnd schedules set-status contributor-app-a-nightly --status active
+docker compose exec -T api spawnd schedules set-status contributor-app-b-nightly --status active
 docker compose exec -T api spawnd schedules set-status contributor-fn-nightly --status active
-docker compose exec -T api spawnd schedules set-status contributor-biomon-nightly --status active
-docker compose exec -T api spawnd schedules set-status contributor-cashgrep-nightly --status active
+docker compose exec -T api spawnd schedules set-status contributor-app-d-nightly --status active
+docker compose exec -T api spawnd schedules set-status contributor-app-e-nightly --status active
 docker compose exec -T api spawnd schedules run-due --json
 ```
 
 Result:
 
 ```text
-contributor-biomon-nightly    active  2026-06-10 04:17:31.791861+00
-contributor-cashgrep-nightly  active  2026-06-10 04:17:31.796403+00
+contributor-app-d-nightly    active  2026-06-10 04:17:31.791861+00
+contributor-app-e-nightly  active  2026-06-10 04:17:31.796403+00
 contributor-fn-nightly        active  2026-06-10 04:17:31.787527+00
-contributor-stockbay-nightly  active  2026-06-10 04:17:31.783407+00
-contributor-subport-nightly   active  2026-06-10 04:17:31.777313+00
+contributor-app-b-nightly  active  2026-06-10 04:17:31.783407+00
+contributor-app-a-nightly   active  2026-06-10 04:17:31.777313+00
 []
 ```
 
@@ -576,9 +576,9 @@ Result:
 
 ```text
 no public callback env vars found
-ngrok config missing: /Users/sour4bh/Library/Application Support/ngrok/ngrok.yml
+ngrok config missing: ~/Library/Application Support/ngrok/ngrok.yml
 cloudflared origin cert missing
-vercel authenticated as sour4bh, but this repo is not linked to a Vercel project
+vercel authenticated as the operator account, but this repo is not linked to a Vercel project
 no deploy/tunnel config files found in this repo
 ```
 
@@ -588,11 +588,11 @@ Webhook installation command added and verified in dry-run mode:
 SPAWND_GITHUB_WEBHOOK_SECRET=dev-webhook-secret \
 python -m spawnd.cli github-webhooks install \
   --base-url https://spawnd.example.com \
-  --repo fntune/subport \
-  --repo fntune/stockbay \
-  --repo fntune/fn \
-  --repo fntune/biomon \
-  --repo fntune/cashgrep \
+  --repo example-org/app-a \
+  --repo example-org/app-b \
+  --repo example-org/app-c \
+  --repo example-org/app-d \
+  --repo example-org/app-e \
   --dry-run \
   --json
 ```
@@ -600,11 +600,11 @@ python -m spawnd.cli github-webhooks install \
 Result:
 
 ```text
-fntune/subport    create  https://spawnd.example.com/webhooks/github/github-contributor
-fntune/stockbay   create  https://spawnd.example.com/webhooks/github/github-contributor
-fntune/fn         create  https://spawnd.example.com/webhooks/github/github-contributor
-fntune/biomon     create  https://spawnd.example.com/webhooks/github/github-contributor
-fntune/cashgrep   create  https://spawnd.example.com/webhooks/github/github-contributor
+example-org/app-a    create  https://spawnd.example.com/webhooks/github/github-contributor
+example-org/app-b   create  https://spawnd.example.com/webhooks/github/github-contributor
+example-org/app-c         create  https://spawnd.example.com/webhooks/github/github-contributor
+example-org/app-d     create  https://spawnd.example.com/webhooks/github/github-contributor
+example-org/app-e   create  https://spawnd.example.com/webhooks/github/github-contributor
 ```
 
 Local/non-durable callback rejection proof:
@@ -613,7 +613,7 @@ Local/non-durable callback rejection proof:
 SPAWND_GITHUB_WEBHOOK_SECRET=dev-webhook-secret \
 python -m spawnd.cli github-webhooks install \
   --base-url http://localhost:8765 \
-  --repo fntune/subport \
+  --repo example-org/app-a \
   --dry-run
 ```
 
@@ -629,22 +629,22 @@ state:
 ```bash
 python -m spawnd.cli github-webhooks verify \
   --base-url https://spawnd.example.com \
-  --repo fntune/subport \
-  --repo fntune/stockbay \
-  --repo fntune/fn \
-  --repo fntune/biomon \
-  --repo fntune/cashgrep \
+  --repo example-org/app-a \
+  --repo example-org/app-b \
+  --repo example-org/app-c \
+  --repo example-org/app-d \
+  --repo example-org/app-e \
   --json
 ```
 
 Result:
 
 ```text
-fntune/subport    missing
-fntune/stockbay   missing
-fntune/fn         missing
-fntune/biomon     missing
-fntune/cashgrep   missing
+example-org/app-a    missing
+example-org/app-b   missing
+example-org/app-c         missing
+example-org/app-d     missing
+example-org/app-e   missing
 Error: GitHub webhook verification failed
 ```
 
@@ -774,14 +774,14 @@ git_auth=ok
 Tailscale Funnel on `micro-1` proxies public HTTPS to the Podman API:
 
 ```text
-https://micro-1.tail7a6e16.ts.net/ -> http://127.0.0.1:8765
+https://micro-1.example.ts.net/ -> http://127.0.0.1:8765
 ```
 
 Forced public-edge checks passed for both public Funnel A records:
 
 ```text
-https://micro-1.tail7a6e16.ts.net/readyz -> ready
-https://micro-1.tail7a6e16.ts.net/healthz -> ok
+https://micro-1.example.ts.net/readyz -> ready
+https://micro-1.example.ts.net/healthz -> ok
 ```
 
 Signed GitHub-style webhook pings through the public Funnel edge returned:
@@ -794,11 +794,11 @@ Signed GitHub-style webhook pings through the public Funnel edge returned:
 Installed hooks:
 
 ```text
-fntune/subport   638561476  https://micro-1.tail7a6e16.ts.net/webhooks/github/github-contributor
-fntune/stockbay  638561485  https://micro-1.tail7a6e16.ts.net/webhooks/github/github-contributor
-fntune/fn        638561496  https://micro-1.tail7a6e16.ts.net/webhooks/github/github-contributor
-fntune/biomon    638561506  https://micro-1.tail7a6e16.ts.net/webhooks/github/github-contributor
-fntune/cashgrep  638561514  https://micro-1.tail7a6e16.ts.net/webhooks/github/github-contributor
+example-org/app-a   638561476  https://micro-1.example.ts.net/webhooks/github/github-contributor
+example-org/app-b  638561485  https://micro-1.example.ts.net/webhooks/github/github-contributor
+example-org/app-c        638561496  https://micro-1.example.ts.net/webhooks/github/github-contributor
+example-org/app-d    638561506  https://micro-1.example.ts.net/webhooks/github/github-contributor
+example-org/app-e  638561514  https://micro-1.example.ts.net/webhooks/github/github-contributor
 ```
 
 Spawnd webhook verification returned `ok: true` for all five hooks. After
@@ -840,27 +840,27 @@ Installed templates:
 
 ```text
 github-contributor
-contributor-subport
-contributor-stockbay
-contributor-fn
-contributor-biomon
-contributor-cashgrep
+contributor-app-a
+contributor-app-b
+contributor-app-c
+contributor-app-d
+contributor-app-e
 ```
 
 Installed schedules:
 
 ```text
-contributor-biomon-nightly    contributor-biomon    paused  fntune-biomon
-contributor-cashgrep-nightly  contributor-cashgrep  paused  fntune-cashgrep
-contributor-fn-nightly        contributor-fn        paused  fntune-fn
-contributor-stockbay-nightly  contributor-stockbay  paused  fntune-stockbay
-contributor-subport-nightly   contributor-subport   paused  fntune-subport
+contributor-app-d-nightly    contributor-app-d    paused  fntune-app-d
+contributor-app-e-nightly  contributor-app-e  paused  fntune-app-e
+contributor-fn-nightly        contributor-app-c        paused  fntune-fn
+contributor-app-b-nightly  contributor-app-b  paused  fntune-app-b
+contributor-app-a-nightly   contributor-app-a   paused  fntune-app-a
 ```
 
 Template rendering was checked with a push-style parameter set:
 
 ```text
-name: contributor-fntune-subport
+name: contributor-fntune-app-a
 runtime: codex
 check: git diff --check
 agent: contributor
@@ -896,7 +896,7 @@ bash -n deploy/podman/up.sh deploy/podman/down.sh
 git diff --check
 rsync -az --delete --exclude .git --exclude .env --exclude .venv \
   --exclude __pycache__ --exclude .pytest_cache --exclude .ruff_cache \
-  /Users/sour4bh/dev/spawnd/ micro-1:/home/ubuntu/spawnd/
+  ./ micro-1:/home/ubuntu/spawnd/
 ssh micro-1 'cd /home/ubuntu/spawnd && SPAWND_PODMAN_SKIP_BUILD=1 deploy/podman/up.sh'
 ssh micro-1 <<'SSH'
 podman exec spawnd_worker_1 sh -lc '

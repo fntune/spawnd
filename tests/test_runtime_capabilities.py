@@ -137,7 +137,7 @@ async def test_spawnd_mcp_server_exposes_worker_tools(monkeypatch):
     monkeypatch.setenv('SPAWND_AGENT_NAME', 'worker')
     monkeypatch.setenv('SPAWND_AGENT_TYPE', 'worker')
 
-    assert set(await build_server().get_tools()) == {
+    assert {tool.name for tool in await build_server().list_tools()} == {
         'mark_complete',
         'request_clarification',
         'report_progress',
@@ -151,7 +151,7 @@ async def test_spawnd_mcp_server_exposes_manager_tools(monkeypatch):
     monkeypatch.setenv('SPAWND_AGENT_NAME', 'manager')
     monkeypatch.setenv('SPAWND_AGENT_TYPE', 'manager')
 
-    assert set(await build_server().get_tools()) == {
+    assert {tool.name for tool in await build_server().list_tools()} == {
         'spawn_worker',
         'respond_to_clarification',
         'cancel_worker',

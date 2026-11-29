@@ -160,11 +160,11 @@ After the API has a durable public HTTPS URL, install repository webhooks:
 export SPAWND_GITHUB_WEBHOOK_SECRET='same-secret-as-api'
 spawnd github-webhooks install \
   --base-url https://spawnd.example.com \
-  --repo fntune/subport \
-  --repo fntune/stockbay \
-  --repo fntune/fn \
-  --repo fntune/biomon \
-  --repo fntune/cashgrep
+  --repo example-org/app-a \
+  --repo example-org/app-b \
+  --repo example-org/app-c \
+  --repo example-org/app-d \
+  --repo example-org/app-e
 ```
 
 Use `--dry-run` first to validate the URL and show whether each repo would be
@@ -176,11 +176,11 @@ Verify installed hooks with the same target:
 ```bash
 spawnd github-webhooks verify \
   --base-url https://spawnd.example.com \
-  --repo fntune/subport \
-  --repo fntune/stockbay \
-  --repo fntune/fn \
-  --repo fntune/biomon \
-  --repo fntune/cashgrep
+  --repo example-org/app-a \
+  --repo example-org/app-b \
+  --repo example-org/app-c \
+  --repo example-org/app-d \
+  --repo example-org/app-e
 ```
 
 Install the reusable contributor template and paused nightly schedules:
@@ -190,17 +190,17 @@ spawnd templates put github-contributor -f deploy/templates/contributor.yaml \
   --source-repo-template '{clone_url}' \
   --source-ref-template '{after}'
 
-spawnd templates put contributor-subport -f deploy/templates/contributor.yaml \
-  --source-repo-template https://github.com/fntune/subport.git \
+spawnd templates put contributor-app-a -f deploy/templates/contributor.yaml \
+  --source-repo-template https://github.com/example-org/app-a.git \
   --source-ref-template origin/main
-spawnd schedules put contributor-subport-nightly \
-  --template-id contributor-subport \
+spawnd schedules put contributor-app-a-nightly \
+  --template-id contributor-app-a \
   --interval-seconds 86400 \
   --status paused \
   --param event=schedule \
   --param action=nightly \
-  --param repo=fntune/subport \
-  --param repo_slug=fntune-subport \
+  --param repo=example-org/app-a \
+  --param repo_slug=fntune-app-a \
   --param ref=origin/main \
   --param before= \
   --param after=origin/main \
