@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in spawnd does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not paste secrets, tokens or private prompts. Replace them with fake values.
+        For a security vulnerability, use the private report on the Security tab instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, including any error output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Commands you ran and a minimal plan, with secrets removed.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: spawnd version or commit
+      placeholder: "spawnd --version, or a commit SHA"
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Runtime
+      multiple: true
+      options:
+        - mock
+        - claude
+        - codex (SDK)
+        - codex (CLI)
+        - openai
+        - not runtime specific
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Python version, OS, Postgres and Redis versions, and how you run spawnd (source, compose, Podman).

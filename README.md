@@ -1,85 +1,67 @@
 # spawnd
 
-> Durable orchestration for teams of coding agents.
-
-Give spawnd a plan, and it runs Claude, Codex and OpenAI agents against your repository on isolated git worktrees, with every claim, event, check, cost and commit recorded in Postgres. Workers can crash, restart or scale out, and nothing is lost: the database is the source of truth, Redis only wakes workers up, and object storage keeps redacted output.
-
-```bash
-spawnd run -p "Improve the parser error message" --check "pytest tests/test_parser.py"
-spawnd worker --poll
-spawnd status <run-id>
-```
-
-## Why spawnd
-
-Running one agent in a terminal is easy. Running many of them unattended, on real repositories, is where things break: a worker dies mid-task, two agents edit the same tree, a secret ends up in a log, nobody can say which commit came from which prompt.
-
-spawnd treats agent work like any other production job queue:
-
-- **Durable by default.** Runs, agents, attempts, leases, events and provenance live in Postgres. Redis can be wiped and rebuilt from it with `spawnd reconcile`.
-- **Isolated execution.** Each agent works in its own git worktree. Write-capable runtimes refuse to start unless the worker declares an isolation boundary (container, jail or VM).
-- **Verified results.** Attach a check command to any agent. The check result is stored next to the patch, logs and git provenance.
-- **Safe with secrets.** Plans hold references to secrets, never the values. Output is redacted before it is stored, and raw capture stays off unless a plan turns it on.
-- **Bounded spend.** Per-agent and per-run cost limits, timeouts, retries and concurrency limits are enforced by the backend, not by the agent.
-
-## Features
-
-- **Three runtimes:** Claude (Agent SDK), Codex (SDK or CLI) and OpenAI Agents, chosen per agent.
-- **Plans as YAML:** agents with dependencies, roles, checks, setup commands and per-agent safety settings.
-- **Managers that spawn workers:** a manager agent can create, steer and cancel worker agents at run time.
-- **MCP servers:** pass external MCP servers to agents, with credentials resolved from the worker environment.
-- **Resume, not restart:** retries reuse the provider's session when it exposes one.
-- **Triggers:** GitHub webhooks, reusable templates, recurring schedules and a Redis submission queue.
-- **One backend, three clients:** the CLI, the Python API and the HTTP API all submit to and read from the same services.
-- **Observability:** OpenTelemetry export, a redacted trace mirror in Postgres, Prometheus metrics and live event streams.
-- **Pull requests:** open and merge a PR from an agent's branch with `spawnd pr create` and `spawnd pr merge`.
+spawnd runs teams of Claude, Codex and OpenAI coding agents against your git repositories, each agent in its own worktree, and records every claim, event, check, cost and commit in Postgres.
+It is for you if you want agents to work unattended on real repositories and still be able to say, afterwards, what each one did, what it cost and which commit it produced.
 
 ## Install
 
-spawnd needs Python 3.10 or later, Postgres and Redis.
+From PyPI, once the first release is published:
 
 ```bash
-git clone https://github.com/fntune/spawnd
-cd spawnd
-pip install -e '.[deployed,sdk,codex,openai,telemetry]'
+pip install 'spawnd[deployed]'    # not on PyPI yet; use the source install below until then
 ```
 
-Install only the runtime extras you use: `sdk` for Claude, `codex` for Codex, `openai` for OpenAI Agents.
+From source:
+
+```bash
+git clone https://github.com/fntune/spawnd    # get the code
+cd spawnd
+pip install -e '.[deployed]'                  # core, Postgres, Redis, S3 and the HTTP API
+```
+
+Add the extras for the runtimes you use: `sdk` for Claude, `codex` for Codex, `openai` for OpenAI Agents, `telemetry` for OpenTelemetry export. spawnd needs Python 3.10 or later, a Postgres database and a Redis server. CI tests Python 3.11 to 3.13, and the `codex` extra needs 3.11 or later.
 
 ## Quick start
 
-This walk-through uses a local Postgres and Redis and the built-in mock runtime, so it needs no provider keys.
+This needs only Postgres and Redis. It uses the built-in mock runtime and in-memory artifacts, so you need no provider keys and no object storage.
 
 ```bash
-export SPAWND_DATABASE_URL='postgresql+psycopg://user:pass@localhost:5432/spawnd'
-export SPAWND_REDIS_URL='redis://localhost:6379/0'
+docker compose up -d postgres redis    # run in the spawnd checkout, or use your own servers
+export SPAWND_DATABASE_URL='postgresql+psycopg://spawnd:spawnd@localhost:54329/spawnd'
+export SPAWND_REDIS_URL='redis://localhost:63799/0'
 
-cd /path/to/your/repo
-
-# Submit a one-agent run and create the schema on first use
-spawnd run -p "Say hello" --run-id hello-1 --create-schema
-
-# Claim and execute it with the mock runtime and in-memory artifacts
-spawnd worker --once --mock --in-memory-artifacts
-
-# See what happened
-spawnd status hello-1
-spawnd events hello-1
+cd /path/to/your/repo                  # any git repository with at least one commit
+spawnd run -p "Say hello" --check "git status" --run-id hello-1 --create-schema    # submit a one-agent run
+spawnd worker --once --mock --in-memory-artifacts    # claim the agent and run it with the mock runtime
+spawnd status hello-1                  # run and agent status
+spawnd events hello-1                  # every recorded event
+spawnd checks hello-1                  # the check command and its exit code
+spawnd provenance hello-1              # the branch and commit the agent produced
 ```
 
-For real runs, drop `--mock`, configure object storage for artifacts (any S3-compatible store) and set the runtime credentials for the agents you use. See [deployment](docs/deployment.md) for the full environment.
+For real runs, drop `--mock` and `--in-memory-artifacts`, set `SPAWND_ARTIFACTS_BUCKET` to an S3-compatible bucket, and give the worker the credentials for the runtimes you use. Write-capable agents only start on a worker that declares an isolation boundary with `SPAWND_RUNTIME_ISOLATION=container`, `jail` or `vm`. [Deployment](docs/deployment.md) lists the full environment.
 
 ## Run the whole stack
 
-`docker-compose.yml` starts Postgres, Redis, MinIO, an OpenTelemetry collector, the API, a worker, the submission drainer, the scheduler and the outbox relay:
+`docker-compose.yml` starts Postgres, Redis, MinIO, an OpenTelemetry collector, a migration job, the API, a worker, the submission drainer, the scheduler and the outbox relay.
 
 ```bash
-cp .env.example .env
-$EDITOR .env
-docker compose up
+cp .env.example .env    # set SPAWND_CODEX_AUTH_DIR, and SPAWND_GITHUB_TOKEN if agents should push
+docker compose up       # the API listens on localhost:8765 with the token dev-token
 ```
 
-The bundled worker runs Codex inside the container boundary, so set `SPAWND_CODEX_AUTH_DIR` in `.env` to a directory holding your Codex `auth.json`, and set `SPAWND_GITHUB_TOKEN` if agents should push branches. On Podman hosts, use `deploy/podman/up.sh` instead.
+The bundled worker runs Codex inside the container, so `SPAWND_CODEX_AUTH_DIR` must point at a directory holding your Codex `auth.json`. On Podman hosts, use `deploy/podman/up.sh` instead.
+
+## How it works
+
+- **Postgres is the source of truth.** Runs, agents, attempts, leases, events, checks, costs and git provenance are rows. When a worker dies mid-task, its lease expires and the agent goes back on the queue.
+- **Redis only wakes workers up.** If you lose it, `spawnd reconcile` rebuilds the queue hints from Postgres.
+- **One worktree per agent.** Agents never share a working tree. Each one works on its own branch, and its commits are recorded as provenance.
+- **Checks next to the work.** Each agent can have a check command. Its exit code is stored with the agent's logs and provenance.
+- **Secrets by reference.** Plans name secrets with `env_refs`, and workers resolve them at run time. Output is redacted before it is stored, and raw capture stays off unless a plan turns it on.
+- **Limits enforced by the backend.** Per-agent and per-run cost limits, timeouts, retries and concurrency limits are applied by spawnd, not left to the agent.
+
+Runs can also come from GitHub webhooks, reusable templates, recurring schedules or a Redis submission queue. A manager agent can spawn, steer and cancel worker agents while a run is in progress.
 
 ## Write a plan
 
@@ -99,69 +81,85 @@ agents:
 ```
 
 ```bash
-spawnd run -f plan.yaml --source-repo "$PWD" --source-ref origin/main
+spawnd run -f plan.yaml --source-repo "$PWD" --source-ref origin/main    # submit the plan
+spawnd worker --poll                                                     # keep claiming ready agents
 ```
 
-The built-in `reviewer` role is read-only by default. `spawnd roles` lists the others.
+The `reviewer` role is read-only. `spawnd roles` lists the others. Every plan option is in the [reference](docs/reference.md).
 
 ## Use it from Python
 
 ```python
-from spawnd import agent, run
+import os
 
-run(
+from spawnd import agent, run
+from spawnd.coordination.redis import RedisCoordinator
+from spawnd.state.repository import DeployedRepository
+
+run_id = run(
     [agent("parser", "Improve parser diagnostics", check="pytest tests/test_parser.py")],
-    repository=repo,
-    coordinator=coordinator,
-    source_repo="/repo",
-    source_ref="origin/main",
+    repository=DeployedRepository.from_url(os.environ["SPAWND_DATABASE_URL"]),
+    coordinator=RedisCoordinator.from_url(os.environ["SPAWND_REDIS_URL"]),
+    source_repo=os.getcwd(),
 )
 ```
 
-## HTTP API
+## How spawnd compares
+
+There are other ways to run several coding agents. Pick by what you need to keep when something goes wrong.
+
+| | Durable state | Isolation per agent | Costs recorded | Checks and commits recorded |
+|---|---|---|---|---|
+| Claude Code subagents | In the session | Configured per session | Session total | Git history only |
+| Ad-hoc worktree scripts | What you build | Worktrees | What you build | What you build |
+| General workflow engines | Yes | What you build | What you build | What you build |
+| spawnd | Postgres | Worktree, plus a required worker boundary for write-capable agents | Per agent and per run | Per agent, with branch and commit |
+
+- Claude Code subagents are the simplest choice when you are at the keyboard and the work fits in one session. There is no shared queue or lease, so another machine cannot pick up the work, and nothing outside the session ties a commit to the task that produced it.
+- Worktree scripts give you isolation quickly. Retries, leases, cost limits and a record of what ran are left to you.
+- Workflow engines such as Temporal or Airflow give you durable execution. They do not know about agent sessions, worktrees, provider costs or commits, so you write that layer yourself.
+
+spawnd is that layer for coding agents. It is younger than all of these, and it needs Postgres and Redis to run. Where a provider reports no cost, spawnd estimates it from token counts.
+
+<details>
+<summary>Inspect and control runs</summary>
 
 ```bash
-spawnd serve --host 0.0.0.0 --port 8765
+spawnd status <run-id>          # run and agent status
+spawnd events <run-id>          # recorded events
+spawnd live-events <run-id>     # stream events from Redis, with Postgres replay
+spawnd logs <run-id>            # runtime output from artifact storage
+spawnd checks <run-id>          # check commands and exit codes
+spawnd trace <run-id>           # redacted trace spans
+spawnd provenance <run-id>      # branches and commits
+spawnd cancel <run-id>          # cancel the run
+spawnd resume <run-id>          # requeue eligible agents
+spawnd pr create <run-id> --agent parser    # open a pull request from an agent's branch
 ```
 
-`POST /runs` accepts a plan as JSON. Every route except health, readiness, metrics and GitHub webhooks requires `Authorization: Bearer $SPAWND_API_TOKEN`. GitHub webhooks are verified against `SPAWND_GITHUB_WEBHOOK_SECRET`.
+</details>
 
-## Inspect and control runs
+<details>
+<summary>HTTP API</summary>
 
 ```bash
-spawnd status <run-id>
-spawnd events <run-id>
-spawnd live-events <run-id>
-spawnd logs <run-id>
-spawnd checks <run-id>
-spawnd trace <run-id>
-spawnd provenance <run-id>
-
-spawnd cancel <run-id>
-spawnd resume <run-id>
-spawnd pr create <run-id> --agent parser
+spawnd serve --host 0.0.0.0 --port 8765    # serve the API
 ```
+
+`POST /runs` accepts a plan as JSON. Every route except `/healthz`, `/readyz`, `/metrics` and GitHub webhooks requires `Authorization: Bearer $SPAWND_API_TOKEN`. GitHub webhooks are verified against `SPAWND_GITHUB_WEBHOOK_SECRET`. The [reference](docs/reference.md) lists every endpoint.
+
+</details>
 
 ## Documentation
 
-- [Reference](docs/reference.md): configuration, plan options, worker behavior, every CLI command and HTTP endpoint.
-- [Deployment](docs/deployment.md): compose, Podman, migrations and production environment.
+- [Reference](docs/reference.md): configuration, plan options, workers, every CLI command and HTTP endpoint.
+- [Deployment](docs/deployment.md): compose, Podman, migrations and the production environment.
 - [Observability schema](docs/deployed-observability-schema.md): what is recorded for each runtime.
-- [Architecture plan](PLAN.md): the target contract the backend is built to.
+- [Architecture plan](PLAN.md): the contract the backend is built to.
 
-## Development
+## Contributing
 
-```bash
-pip install -e '.[dev]'
-pytest
-```
-
-Integration tests that need Postgres are skipped unless `SPAWND_TEST_DATABASE_URL` points at a test database:
-
-```bash
-export SPAWND_TEST_DATABASE_URL='postgresql+psycopg://user:pass@localhost:5432/spawnd_test'
-pytest
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup and tests, and [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License
 

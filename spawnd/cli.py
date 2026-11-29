@@ -126,7 +126,7 @@ def _parse_params(params: tuple[str, ...]) -> dict[str, str]:
 @click.group()
 @click.version_option()
 def main() -> None:
-    """spawnd.dev deployed orchestration."""
+    """Durable orchestration for teams of coding agents."""
 
 
 @main.command()

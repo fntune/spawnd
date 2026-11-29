@@ -9,7 +9,7 @@ from typing import Any
 try:
     from agents import function_tool
 except ImportError as err:
-    raise ImportError("spawnd.tools.factory_openai requires the openai-agents SDK. Install with: pip install 'spawnd.dev[openai]'") from err
+    raise ImportError("spawnd.tools.factory_openai requires the openai-agents SDK. Install with: pip install 'spawnd[openai]'") from err
 from spawnd.tools.coord import CoordToolSpec, MANAGER_TOOL_SPECS, WORKER_TOOL_SPECS, invoke_manager_tool, invoke_worker_tool
 
 def _worker_tool(spec: CoordToolSpec, run_id: str, agent_name: str, *, parent: str, tree_path: str):
