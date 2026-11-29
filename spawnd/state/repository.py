@@ -8,7 +8,16 @@ from uuid import uuid4
 
 from sqlalchemy import Engine, and_, create_engine, func, insert, select, update
 
-from spawnd.artifacts.redaction import canonical_json_hash, redact_attributes, redact_env, redact_freeform_text, stable_hash
+from spawnd.artifacts.redaction import (
+    canonical_json_hash,
+    redact_agent_text,
+    redact_attributes,
+    redact_env,
+    redact_freeform_text,
+    redact_plan_text,
+    redacted_preview,
+    stable_hash,
+)
 from spawnd.models.specs import AgentSpec, PlanSpec
 from spawnd.runtime.agent_config import resolve_agent_plan_config
 from spawnd.state import schema
@@ -35,16 +44,23 @@ class ClaimedAgent:
 
 
 def _durable_plan_spec(plan: PlanSpec) -> dict[str, Any]:
-    """Return the durable run spec without raw agent env values."""
+    """Return the durable run spec without raw env values or secrets in prompts."""
 
-    spec = plan.model_dump(mode='json')
+    spec = redact_plan_text(plan.model_dump(mode='json'))
     for agent in spec.get('agents', []):
-        if not isinstance(agent, dict):
-            continue
-        env = agent.get('env') or {}
-        agent['env_metadata'] = redact_env(env if isinstance(env, dict) else {})
-        agent['env'] = {}
+        if isinstance(agent, dict):
+            _durable_agent_spec(agent)
     return spec
+
+
+def _durable_agent_spec(agent: dict[str, Any]) -> dict[str, Any]:
+    """Make one JSON agent spec safe to store: redacted text, env keys only."""
+
+    env = agent.get('env') or {}
+    redact_agent_text(agent)
+    agent['env_metadata'] = redact_env(env if isinstance(env, dict) else {})
+    agent['env'] = {}
+    return agent
 
 
 def _pull_request_number(pr_url: str) -> int | None:
@@ -105,9 +121,9 @@ class DeployedRepository:
                         model=resolved.model,
                         write_allowed=resolved.write_allowed,
                         prompt_hash=stable_hash(resolved.prompt),
-                        prompt_preview=redact_freeform_text(resolved.prompt[:500]),
+                        prompt_preview=redacted_preview(resolved.prompt, 500),
                         check_command_hash=stable_hash(resolved.check_command or ''),
-                        check_command_preview=redact_freeform_text((resolved.check_command or 'true')[:500]),
+                        check_command_preview=redacted_preview(resolved.check_command or 'true', 500),
                         branch=f'spawnd/{run_id}/{agent.name}',
                         depends_on=list(agent.depends_on),
                         on_failure=resolved.on_failure,
@@ -178,7 +194,7 @@ class DeployedRepository:
             )
             resolved = resolve_agent_plan_config(dynamic_agent, plan.defaults)
             spec_agents = list(spec.get('agents') or [])
-            spec_agents.append(dynamic_agent.model_dump(mode='json'))
+            spec_agents.append(_durable_agent_spec(dynamic_agent.model_dump(mode='json')))
             spec['agents'] = spec_agents
             conn.execute(
                 insert(schema.agents).values(
@@ -191,9 +207,9 @@ class DeployedRepository:
                     model=resolved.model,
                     write_allowed=resolved.write_allowed,
                     prompt_hash=stable_hash(resolved.prompt),
-                    prompt_preview=redact_freeform_text(resolved.prompt[:500]),
+                    prompt_preview=redacted_preview(resolved.prompt, 500),
                     check_command_hash=stable_hash(resolved.check_command or ''),
-                    check_command_preview=redact_freeform_text((resolved.check_command or 'true')[:500]),
+                    check_command_preview=redacted_preview(resolved.check_command or 'true', 500),
                     branch=f'spawnd/{run_id}/{worker_name}',
                     depends_on=[],
                     on_failure=resolved.on_failure,
@@ -1393,7 +1409,7 @@ class DeployedRepository:
                     source=source,
                     code=code,
                     message_hash=stable_hash(message),
-                    message_preview=redact_freeform_text(message[:1000]),
+                    message_preview=redacted_preview(message, 1000),
                     details_artifact_id=details_artifact_id,
                     retryable=retryable,
                 )
@@ -1823,7 +1839,7 @@ class DeployedRepository:
                     attempt_id=attempt_id,
                     runtime_invocation_id=runtime_invocation_id,
                     command_hash=stable_hash(command),
-                    command_preview=redact_freeform_text(command[:500]),
+                    command_preview=redacted_preview(command, 500),
                     shell=shell,
                     cwd_locator=cwd_locator,
                     env_metadata=redact_attributes(env_metadata or {}) if env_metadata is not None else None,
@@ -1883,7 +1899,7 @@ class DeployedRepository:
                     pr_number=pr_number,
                     patch_artifact_id=patch_artifact_id,
                     commit_message_hash=stable_hash(commit_message) if commit_message else None,
-                    commit_message_preview=redact_freeform_text(commit_message[:500]) if commit_message else None,
+                    commit_message_preview=redacted_preview(commit_message, 500) if commit_message else None,
                     changed_files_count=changed_files_count,
                     insertions_count=insertions_count,
                     deletions_count=deletions_count,

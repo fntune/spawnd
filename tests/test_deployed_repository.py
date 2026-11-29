@@ -1,6 +1,9 @@
 """Tests for deployed Postgres-style repository behavior."""
 from datetime import datetime, timezone
 
+from sqlalchemy import select
+
+from spawnd.state import schema
 from tests.deployed_helpers import make_repo
 from spawnd.models.specs import AgentSpec, CircuitBreaker, CostBudget, Defaults, ManagerSettings, Orchestration, PlanSpec
 
@@ -85,6 +88,32 @@ def test_spawn_worker_agent_creates_queued_agent_and_updates_run_spec():
         prompt='do another task',
     )
     assert rejected == {'created': False, 'reason': 'manager_cap_exceeded'}
+
+
+def test_spawn_worker_agent_does_not_store_prompt_secret():
+    repo = make_repo()
+    plan = PlanSpec(
+        name='managed',
+        agents=[AgentSpec(name='manager', type='manager', prompt='manage', manager=ManagerSettings(max_subagents=1))],
+    )
+    repo.create_run(plan, 'run-1')
+
+    result = repo.spawn_worker_agent(
+        'run-1',
+        'manager',
+        'manager.worker',
+        prompt='Deploy with SERVICE_TOKEN=fake-token-value',
+        check='API_KEY=fake-check-value make test',
+    )
+
+    assert result == {'created': True, 'agent': 'manager.worker'}
+    run = repo.get_run('run-1')
+    dynamic = [item for item in run['spec']['agents'] if item['name'] == 'manager.worker']
+    assert dynamic[0]['prompt'] == 'Deploy with SERVICE_TOKEN=<redacted>'
+    assert dynamic[0]['check'] == 'API_KEY=<redacted> make test'
+    stored = str(run) + str(repo.get_agent('run-1', 'manager.worker')) + str(repo.get_events('run-1'))
+    assert 'fake-token-value' not in stored
+    assert 'fake-check-value' not in stored
 
 
 def test_claim_agent_is_single_owner():

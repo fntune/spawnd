@@ -1,7 +1,7 @@
 """Tests for deployed coordination and artifact helpers."""
 from spawnd.artifacts.redaction import redact_freeform_text
 from spawnd.artifacts.store import InMemoryArtifactStore, store_redacted_text_artifact
-from spawnd.state.submission import claim_next_agent, consume_next_submission, enqueue_newly_ready_agents, submit_plan
+from spawnd.state.submission import claim_next_agent, consume_next_submission, enqueue_newly_ready_agents, enqueue_submission, submit_plan
 from spawnd.coordination.redis import InMemoryCoordinator
 from spawnd.models.specs import AgentSpec, Orchestration, PlanSpec
 from tests.deployed_helpers import make_repo
@@ -171,3 +171,21 @@ def test_redaction_catches_bare_tokens_bearer_headers_json_and_url_credentials()
     assert 'AKIAABCDEFGHIJKLMNOP' not in redacted
     assert 'Bearer <redacted>' in redacted
     assert 'https://<redacted>@example.com/repo.git' in redacted
+
+
+def test_enqueue_submission_redacts_plan_before_it_is_queued():
+    coordinator = InMemoryCoordinator()
+    plan = {
+        'name': 'queued',
+        'shared_context': ['Use DATABASE_URL=postgresql://user:fake-password@db/app'],
+        'agents': [{'name': 'a', 'prompt': 'Run with API_KEY=fake-key-value', 'env': {'OPENAI_API_KEY': 'fake-env-value'}}],
+    }
+
+    enqueue_submission(coordinator, {'kind': 'plan', 'plan': plan})
+
+    queued = coordinator.submissions[0].payload
+    assert queued['plan']['agents'][0]['prompt'] == 'Run with API_KEY=<redacted>'
+    assert queued['plan']['agents'][0]['env'] == {'OPENAI_API_KEY': '<redacted>'}
+    for value in ('fake-password', 'fake-key-value', 'fake-env-value'):
+        assert value not in str(queued)
+    assert plan['agents'][0]['prompt'] == 'Run with API_KEY=fake-key-value'

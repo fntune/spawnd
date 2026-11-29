@@ -23,6 +23,11 @@ released.
 
 ### Fixed
 
+- Secrets written inline in a prompt, check command or shared context are now
+  redacted before the plan is queued or stored, including dynamic workers a
+  manager spawns. Event, span and webhook string values are scanned for
+  secrets too, and previews are redacted before they are cut. An agent now sees
+  `<redacted>` in place of an inline secret; pass secrets with `env_refs`.
 - Redis queue-depth reporting now uses consumer-group backlog instead of stream
   history, so acknowledged completed jobs no longer appear as queued work.
 

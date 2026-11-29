@@ -6,7 +6,7 @@ import re
 
 from spawnd.config import load_backend_config
 from spawnd.coordination.redis import RedisCoordinator
-from spawnd.artifacts.redaction import redact_freeform_text, stable_hash
+from spawnd.artifacts.redaction import redacted_preview, stable_hash
 from spawnd.state.repository import DeployedRepository
 
 logger = logging.getLogger("spawnd.tools.manager")
@@ -55,9 +55,9 @@ async def spawn_worker(run_id: str, manager_name: str, name: str, prompt: str, c
                 "worker": worker_name,
                 "reason": result.get("reason"),
                 "prompt_hash": stable_hash(prompt),
-                "prompt_preview": redact_freeform_text(prompt[:500]),
+                "prompt_preview": redacted_preview(prompt, 500),
                 "check_hash": stable_hash(check or ""),
-                "check_preview": redact_freeform_text((check or "")[:500]),
+                "check_preview": redacted_preview(check or "", 500),
                 "model": model,
             },
         )

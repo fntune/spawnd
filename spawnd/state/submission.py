@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
+from spawnd.artifacts.redaction import redact_plan_text
 from spawnd.coordination.redis import AgentJob, CoordinationPlane
 from spawnd.state.repository import ClaimedAgent, DeployedRepository
 from spawnd.io.parser import generate_run_id
@@ -40,8 +41,14 @@ def submit_plan(
 
 
 def enqueue_submission(coordinator: CoordinationPlane, payload: dict[str, Any]) -> None:
-    """Publish a run-submission request to the coordination queue."""
+    """Publish a run-submission request to the coordination queue.
 
+    The queue keeps messages after they are read, so the plan is redacted the
+    same way as the durable run spec before it is published.
+    """
+
+    if isinstance(payload.get('plan'), dict):
+        payload = {**payload, 'plan': redact_plan_text(payload['plan'])}
     coordinator.enqueue_submission(payload)
 
 
