@@ -1,6 +1,7 @@
 """Redaction helpers for durable deployed-mode provenance."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -46,8 +47,8 @@ def text_metadata(value: str) -> dict[str, Any]:
     return {'sha256': stable_hash(encoded), 'bytes': len(encoded), 'lines': value.count('\n') + (1 if value else 0)}
 
 
-def redact_freeform_text(value: str, *, limit: int = 20000) -> str:
-    """Redact obvious secret assignments while preserving useful output context."""
+def redact_secrets(value: str) -> str:
+    """Redact obvious secrets from text without truncating it."""
 
     redacted = ASSIGNMENT.sub(
         lambda match: f"{match.group('key')}=<redacted>"
@@ -58,10 +59,51 @@ def redact_freeform_text(value: str, *, limit: int = 20000) -> str:
     redacted = JSON_SECRET_FIELD.sub(lambda match: f"{match.group('prefix')}{match.group('quote')}<redacted>{match.group('quote')}", redacted)
     redacted = BEARER_TOKEN.sub('Bearer <redacted>', redacted)
     redacted = URL_CREDENTIALS.sub(lambda match: f"{match.group('scheme')}<redacted>@", redacted)
-    redacted = BARE_SECRET.sub('<redacted>', redacted)
+    return BARE_SECRET.sub('<redacted>', redacted)
+
+
+def redact_freeform_text(value: str, *, limit: int = 20000) -> str:
+    """Redact obvious secret assignments while preserving useful output context."""
+
+    redacted = redact_secrets(value)
     if len(redacted) <= limit:
         return redacted
     return redacted[:limit] + f'\n[truncated {len(redacted) - limit} chars]'
+
+
+def redacted_preview(value: str, limit: int = 500) -> str:
+    """Return a short preview of text, redacting before cutting so no secret is split."""
+
+    return redact_secrets(value)[:limit]
+
+
+def redact_plan_text(spec: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a copy of a JSON plan with secrets removed from its free-form text.
+
+    Prompts, check commands and shared context are redacted, and raw env values
+    are replaced. Deployed runs pass secrets through env_refs, so nothing here is
+    needed to execute an agent.
+    """
+
+    plan = copy.deepcopy(dict(spec))
+    if isinstance(plan.get('shared_context'), list):
+        plan['shared_context'] = [redact_secrets(item) if isinstance(item, str) else item for item in plan['shared_context']]
+    for agent in plan.get('agents') or []:
+        if isinstance(agent, dict):
+            redact_agent_text(agent)
+    return plan
+
+
+def redact_agent_text(agent: dict[str, Any]) -> dict[str, Any]:
+    """Redact one JSON agent spec in place and return it."""
+
+    for key in ('prompt', 'check'):
+        if isinstance(agent.get(key), str):
+            agent[key] = redact_secrets(agent[key])
+    env = agent.get('env')
+    if isinstance(env, dict):
+        agent['env'] = {key: '<redacted>' for key in env}
+    return agent
 
 
 def redact_env(env: Mapping[str, str] | None) -> dict[str, Any]:
@@ -89,7 +131,7 @@ def redact_attributes(attributes: Mapping[str, Any] | None) -> dict[str, Any]:
         if SENSITIVE_KEY.search(key):
             safe[key] = '<redacted>'
         elif isinstance(value, str):
-            safe[key] = value if len(value) <= 500 else {'sha256': stable_hash(value), 'chars': len(value)}
+            safe[key] = redact_secrets(value) if len(value) <= 500 else {'sha256': stable_hash(value), 'chars': len(value)}
         elif isinstance(value, bytes):
             safe[key] = {'sha256': stable_hash(value), 'bytes': len(value)}
         elif isinstance(value, Mapping):

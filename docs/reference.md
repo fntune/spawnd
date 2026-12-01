@@ -131,6 +131,11 @@ Git clone/fetch/push credentials should be provided through explicit
 `env_refs` on `orchestration.worktree_source` or `orchestration.git`. The plan
 stores only the reference names; workers resolve actual secret values from their
 environment at runtime.
+
+Do not write secrets into prompts, check commands or `shared_context`. spawnd
+redacts anything that looks like a secret (`API_KEY=...`, bearer tokens, URL
+credentials, provider keys) before the plan is queued or stored, so the agent
+receives `<redacted>` in its place. Use `env_refs` instead.
 The container worker loads `SPAWND_GITHUB_TOKEN` from the ignored `.env` and uses
 `SPAWND_GIT_ASKPASS=/usr/local/bin/spawnd-git-askpass` for this purpose. It
 seeds a writable worker Codex home volume from the required
