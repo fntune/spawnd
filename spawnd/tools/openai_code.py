@@ -18,7 +18,7 @@ from typing import Any
 try:
     from agents import function_tool
 except ImportError as err:
-    raise ImportError("spawnd.tools.openai_code requires the openai-agents SDK. Install with: pip install 'spawnd.dev[openai]'") from err
+    raise ImportError("spawnd.tools.openai_code requires the openai-agents SDK. Install with: pip install 'spawnd[openai]'") from err
 
 def build_code_tools(cwd: Path, *, write_allowed: bool=True) -> list[Any]:
     """Return the list of code tools an OpenAI agent should have.
